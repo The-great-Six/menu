@@ -65,6 +65,7 @@ export interface ImportStore {
   ): Promise<void>;
   upsertMenuItems(items: MenuItemInput[]): Promise<void>;
   upsertDailySummaries(summaries: DailyMenuSummaryInput[]): Promise<void>;
+  deleteMealsBefore(source: string, cutoff: string): Promise<void>;
   deleteStaleData(source: string, runId: string): Promise<void>;
 }
 

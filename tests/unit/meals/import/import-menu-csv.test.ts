@@ -94,6 +94,19 @@ class FakeImportStore implements ImportStore {
     }
   }
 
+  async deleteMealsBefore(source: string, cutoff: string): Promise<void> {
+    for (const [key, item] of this.menuItems) {
+      if (item.source === source && item.mealDate < cutoff) {
+        this.menuItems.delete(key);
+      }
+    }
+    for (const [key, summary] of this.summaries) {
+      if (summary.source === source && summary.mealDate < cutoff) {
+        this.summaries.delete(key);
+      }
+    }
+  }
+
   async deleteStaleData(): Promise<void> {
     this.staleDeleteCalls += 1;
   }
@@ -103,6 +116,8 @@ const sourceConfig = {
   source: "test:menus",
   url: "https://example.com/menus.csv",
 };
+
+const now = () => new Date("2026-05-03T14:59:59Z");
 
 function fixtureBytes(): Uint8Array {
   return new TextEncoder().encode(
@@ -127,6 +142,7 @@ describe("importMenuCsv", () => {
     const result = await importMenuCsv({
       repository,
       sourceConfig,
+      now,
       download: async () => {
         throw new Error("must not download");
       },
@@ -145,6 +161,7 @@ describe("importMenuCsv", () => {
     const result = await importMenuCsv({
       repository,
       sourceConfig,
+      now,
       download: async () => downloaded("processing"),
     });
     expect(result).toMatchObject({
@@ -161,6 +178,7 @@ describe("importMenuCsv", () => {
       importMenuCsv({
         repository,
         sourceConfig,
+        now,
         download: async () => {
           throw new Error("network unavailable");
         },
@@ -192,6 +210,7 @@ describe("importMenuCsv", () => {
     const result = await importMenuCsv({
       repository,
       sourceConfig,
+      now,
       download: async () => ({
         bytes,
         checksum: "partial",
@@ -217,6 +236,7 @@ describe("importMenuCsv", () => {
     const result = await importMenuCsv({
       repository,
       sourceConfig,
+      now: () => new Date("2026-10-23T00:00:00Z"),
       download: async () => ({
         bytes,
         checksum: "9030",
@@ -231,6 +251,61 @@ describe("importMenuCsv", () => {
     ).toBe("1200");
   });
 
+  it("keeps the cutoff Monday and future meals but skips older rows", async () => {
+    const repository = new FakeImportStore();
+    const [header, first, second] = new TextDecoder().decode(fixtureBytes()).split("\n");
+    const bytes = new TextEncoder().encode(
+      [
+        header,
+        first.replace("2026-05-01(금)", "2026-04-05"),
+        second.replace("2026-05-02", "2026-04-06"),
+        second.replace("2026-05-02", "2026-05-05"),
+      ].join("\n"),
+    );
+    const result = await importMenuCsv({
+      repository,
+      sourceConfig,
+      now: () => new Date("2026-05-03T15:00:00Z"),
+      download: async () => ({
+        ...downloaded("boundary"),
+        bytes,
+        byteLength: bytes.length,
+      }),
+    });
+    expect(result.importedRows).toBe(2);
+    expect([...repository.summaries.keys()]).toEqual([
+      "test:menus:2026-04-06",
+      "test:menus:2026-05-05",
+    ]);
+    expect([...repository.menuItems.values()].map((item) => item.mealDate)).toEqual([
+      "2026-04-06",
+      "2026-05-05",
+    ]);
+  });
+
+  it("expires both tables on a Korean Monday even for an unchanged CSV", async () => {
+    const repository = new FakeImportStore();
+    const download = async () => downloaded("unchanged");
+    await importMenuCsv({
+      repository,
+      sourceConfig,
+      download,
+      now: () => new Date("2026-05-31T14:59:59Z"),
+    });
+    expect(repository.menuItems.size).toBe(4);
+    expect(repository.summaries.size).toBe(2);
+
+    const result = await importMenuCsv({
+      repository,
+      sourceConfig,
+      download,
+      now: () => new Date("2026-05-31T15:00:00Z"),
+    });
+    expect(result.skipReason).toBe("FILE_PROCESSED");
+    expect(repository.menuItems.size).toBe(0);
+    expect(repository.summaries.size).toBe(0);
+  });
+
   it("skips a checksum that was already completed", async () => {
     const repository = new FakeImportStore();
     const download = async () => downloaded("same-checksum");
@@ -238,11 +313,13 @@ describe("importMenuCsv", () => {
     const first = await importMenuCsv({
       repository,
       sourceConfig,
+      now,
       download,
     });
     const second = await importMenuCsv({
       repository,
       sourceConfig,
+      now,
       download,
     });
 
@@ -261,6 +338,7 @@ describe("importMenuCsv", () => {
       await importMenuCsv({
         repository,
         sourceConfig,
+        now,
         download: async () => downloaded(checksum),
       });
     }
@@ -278,6 +356,7 @@ describe("importMenuCsv", () => {
       importMenuCsv({
         repository,
         sourceConfig,
+        now,
         download: async () => downloaded("failed-checksum"),
       }),
     ).rejects.toMatchObject({
