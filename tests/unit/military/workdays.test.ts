@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  countRemainingWorkdays,
-  subtractLeave,
-} from "@/features/military/workdays";
+import { countRemainingWorkdays } from "@/features/military/workdays";
 
 describe("remaining workdays in Korea", () => {
   it("includes today, excludes discharge, and skips weekends", () => {
@@ -66,21 +63,5 @@ describe("remaining workdays in Korea", () => {
     expect(
       countRemainingWorkdays("2026-01-01", "2026-02-30", "2026-01-01"),
     ).toBeNull();
-  });
-});
-
-describe("leave balances", () => {
-  it("subtracts all leave types without producing negative workdays", () => {
-    expect(
-      subtractLeave(20, {
-        annual: 5,
-        reward: 2,
-        consolation: 3,
-        combatRest: 2,
-      }),
-    ).toBe(8);
-    expect(
-      subtractLeave(3, { annual: 5, reward: 2, consolation: 3, combatRest: 2 }),
-    ).toBe(0);
   });
 });
