@@ -1,3 +1,4 @@
+import { fetchDailyMenu } from "@/features/meals/http/vm-client";
 import { redirect } from "next/navigation";
 import { getDefaultMealDate, getKoreanToday } from "@/features/meals/calendar";
 import { MealSchedule } from "@/features/meals/components/meal-schedule";
@@ -25,7 +26,7 @@ export default async function Home({
   const selectedDate = date ?? getDefaultMealDate(now);
   let menu: DailyMenuResult | null = null;
   try {
-    menu = await getDailyMenu(selectedDate);
+    menu = await (process.env.MENU_API_URL ? fetchDailyMenu : getDailyMenu)(selectedDate);
   } catch {
     console.error("Failed to load daily menu");
   }
