@@ -185,6 +185,22 @@ export class ImportRepository implements ImportStore {
       });
   }
 
+  async deleteMealsBefore(source: string, cutoff: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(menuItems)
+        .where(and(eq(menuItems.source, source), lt(menuItems.mealDate, cutoff)));
+      await tx
+        .delete(dailyMenuSummaries)
+        .where(
+          and(
+            eq(dailyMenuSummaries.source, source),
+            lt(dailyMenuSummaries.mealDate, cutoff),
+          ),
+        );
+    });
+  }
+
   async deleteStaleData(source: string, runId: string): Promise<void> {
     await this.db
       .delete(menuItems)

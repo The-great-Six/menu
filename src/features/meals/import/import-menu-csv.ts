@@ -1,3 +1,4 @@
+import { getKoreanToday, getWeekDates, shiftDate } from "../calendar";
 import { decodeCsv } from "../csv/decoder";
 import { parseMenuCsv } from "../csv/parser";
 import type {
@@ -95,10 +96,11 @@ export async function importMenuCsv({
   }
 
   try {
+    const startedAt = now();
     lockAcquired = await repository.tryAcquireLock(
       source,
       run.id,
-      new Date(now().getTime() + LOCK_DURATION_MS),
+      new Date(startedAt.getTime() + LOCK_DURATION_MS),
     );
 
     if (!lockAcquired) {
@@ -107,6 +109,10 @@ export async function importMenuCsv({
         "Another import for this source is already running",
       );
     }
+
+    const [monday] = getWeekDates(getKoreanToday(startedAt));
+    const cutoff = shiftDate(monday, -4 * 7);
+    await repository.deleteMealsBefore(source, cutoff);
 
     const downloaded = await download(sourceConfig);
     result.checksum = downloaded.checksum;
@@ -133,7 +139,8 @@ export async function importMenuCsv({
 
     fileClaimed = true;
     const parsed = parse(decode(downloaded.bytes));
-    const prepared = prepareImportData(parsed, source, run.id);
+    const validRows = parsed.validRows.filter((row) => row.mealDate >= cutoff);
+    const prepared = prepareImportData({ ...parsed, validRows }, source, run.id);
 
     const completionStatus =
       prepared.failedRows > 0 ? "PARTIALLY_COMPLETED" : "COMPLETED";
@@ -142,7 +149,7 @@ export async function importMenuCsv({
       ...result,
       status: completionStatus,
       totalRows: parsed.totalRows,
-      importedRows: parsed.validRows.length,
+      importedRows: validRows.length,
       failedRows: prepared.failedRows,
       message: prepared.errorMessage,
     };
