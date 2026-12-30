@@ -10,7 +10,7 @@ export default function CountdownPage() {
   return (
     <main
       id="main-content"
-      className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-8 sm:py-8"
+      className="mx-auto w-full max-w-2xl flex-1 px-4 py-6 sm:px-8 sm:py-8"
     >
       <h1 className="mb-5 text-2xl font-semibold tracking-tight">
         전역일 카운트다운

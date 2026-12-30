@@ -11,7 +11,6 @@ export function MainNavigation() {
       {[
         { href: "/", label: "식단표" },
         { href: "/countdown", label: "카운트다운" },
-        { href: "/schedule", label: "일정" },
       ].map(({ href, label }) => (
         <Link
           key={href}

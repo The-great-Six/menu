@@ -2,13 +2,6 @@ import { getKoreanHolidays } from "@/lib/korean-holidays";
 import { shiftDate } from "@/features/meals/calendar";
 import { parseMealDate } from "@/features/meals/date";
 
-export const leaveLabels = {
-  annual: "연가",
-  reward: "포상휴가",
-  consolation: "위로휴가",
-  combatRest: "전투휴무",
-} as const;
-export type LeaveBalances = Record<keyof typeof leaveLabels, number>;
 /** Includes today (or enlistment if later), excludes discharge day. */
 export function countRemainingWorkdays(
   enlistment: string,
@@ -38,15 +31,4 @@ export function countRemainingWorkdays(
       count++;
   }
   return count;
-}
-
-export function subtractLeave(workdays: number, leave: LeaveBalances) {
-  return Math.max(
-    0,
-    workdays -
-      leave.annual -
-      leave.reward -
-      leave.consolation -
-      leave.combatRest,
-  );
 }

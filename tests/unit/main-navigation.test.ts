@@ -23,7 +23,6 @@ it.each(["/", "/countdown", "/schedule", "/unknown"])(
       [
         ["/", "식단표"],
         ["/countdown", "카운트다운"],
-        ["/schedule", "일정"],
       ],
     );
     for (const link of links) {
